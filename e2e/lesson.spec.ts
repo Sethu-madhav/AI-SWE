@@ -1,5 +1,12 @@
 import { expect, gotoReady, test } from "./fixtures"
 
+const CHAPTER_1_LESSONS = [
+  { slug: "why-skills-exist", title: "The repeated prompt problem" },
+  { slug: "progressive-disclosure", title: "Progressive disclosure and the context budget" },
+  { slug: "skills-vs-everything-else", title: "Skills versus rules, hooks, subagents, and MCP" },
+  { slug: "skill-discovery-and-paths", title: "Where skills live and how clients discover them" },
+] as const
+
 test("prose cue jumps diagram and Next/Previous buttons step through scenes", async ({ page }) => {
   await gotoReady(page, "/#/skills/why-skills-exist")
 
@@ -90,8 +97,44 @@ test("completing the quiz scores 6/6 Passed and updates status across reload", a
   await expect(page.locator('[data-testid="sidebar"] [data-testid="lesson-status"][data-slug="why-skills-exist"]')).toHaveAttribute("data-status", "done")
 
   await gotoReady(page, "/#/")
-  await expect(page.getByTestId("progress-count")).toHaveText("1 of 1 lessons done")
-  await expect(page.getByTestId("all-done")).toBeVisible()
+  await expect(page.getByTestId("progress-count")).toHaveText("1 of 4 lessons done")
+  await expect(page.getByTestId("next-lesson")).toHaveAttribute("href", "#/skills/progressive-disclosure")
+})
+
+test("Prev/Next navigation walks cleanly across all 4 Chapter 1 lessons", async ({ page }) => {
+  await gotoReady(page, `/#/skills/${CHAPTER_1_LESSONS[0].slug}`)
+
+  const nav = page.getByTestId("lesson-nav")
+
+  // Walk forward 1.1 -> 1.2 -> 1.3 -> 1.4
+  for (let i = 0; i < CHAPTER_1_LESSONS.length - 1; i += 1) {
+    const current = CHAPTER_1_LESSONS[i]
+    const next = CHAPTER_1_LESSONS[i + 1]
+    await expect(page.getByTestId("lesson")).toHaveAttribute("data-slug", current.slug)
+    const nextLink = nav.getByRole("link", { name: `${next.title} →` })
+    await expect(nextLink).toHaveAttribute("href", `#/skills/${next.slug}`)
+    await nextLink.click()
+    await expect(page).toHaveURL(new RegExp(`#/skills/${next.slug}$`))
+    await expect(page.getByTestId("lesson")).toHaveAttribute("data-slug", next.slug)
+  }
+
+  // Last lesson has no Next link
+  await expect(nav.getByRole("link")).toHaveCount(1)
+
+  // Walk backward 1.4 -> 1.3 -> 1.2 -> 1.1
+  for (let i = CHAPTER_1_LESSONS.length - 1; i > 0; i -= 1) {
+    const current = CHAPTER_1_LESSONS[i]
+    const prev = CHAPTER_1_LESSONS[i - 1]
+    await expect(page.getByTestId("lesson")).toHaveAttribute("data-slug", current.slug)
+    const prevLink = nav.getByRole("link", { name: `← ${prev.title}` })
+    await expect(prevLink).toHaveAttribute("href", `#/skills/${prev.slug}`)
+    await prevLink.click()
+    await expect(page).toHaveURL(new RegExp(`#/skills/${prev.slug}$`))
+    await expect(page.getByTestId("lesson")).toHaveAttribute("data-slug", prev.slug)
+  }
+
+  // First lesson has no Prev link
+  await expect(nav.getByRole("link")).toHaveCount(1)
 })
 
 test("search palette finds lesson, section, build lab, and diagram step results", async ({ page }) => {
@@ -102,29 +145,34 @@ test("search palette finds lesson, section, build lab, and diagram step results"
 
   // Lesson
   await input.fill("repeated prompt")
-  await expect(page.locator('[data-testid="search-result"][data-kind="lesson"]')).toBeVisible()
+  await expect(page.locator('[data-testid="search-result"][data-kind="lesson"]').first()).toBeVisible()
 
   // Section
   await input.fill("sixteen thousand")
-  await expect(page.locator('[data-testid="search-result"][data-kind="section"]')).toBeVisible()
+  await expect(page.locator('[data-testid="search-result"][data-kind="section"]').first()).toBeVisible()
 
   // Build lab
   await input.fill("bloated")
-  await expect(page.locator('[data-testid="search-result"][data-kind="lab"]')).toBeVisible()
+  await expect(page.locator('[data-testid="search-result"][data-kind="lab"]').first()).toBeVisible()
 
   // Diagram step
   await input.fill("billing column")
-  await expect(page.locator('[data-testid="search-result"][data-kind="step"]')).toBeVisible()
+  await expect(page.locator('[data-testid="search-result"][data-kind="step"]').first()).toBeVisible()
 })
 
-test("mobile viewport 390x844 has zero horizontal overflow on home and lesson pages", async ({ page }) => {
+test("mobile viewport 390x844 has zero horizontal overflow on home and all 4 Chapter 1 lessons", async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 })
 
   await gotoReady(page, "/#/")
   const homeOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= 390)
   expect(homeOverflow).toBe(true)
 
-  await gotoReady(page, "/#/skills/why-skills-exist")
-  const lessonOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= 390)
-  expect(lessonOverflow).toBe(true)
+  for (const lesson of CHAPTER_1_LESSONS) {
+    await gotoReady(page, `/#/skills/${lesson.slug}`)
+    await expect(page.getByTestId("lesson")).toHaveAttribute("data-slug", lesson.slug)
+    const lessonOverflow = await page.evaluate(() => document.documentElement.scrollWidth <= 390)
+    expect(lessonOverflow, `mobile overflow on ${lesson.slug}`).toBe(true)
+  }
 })
