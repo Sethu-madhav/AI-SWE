@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { fixture } from "./fixtures"
-import { initialPlayer, reducePlayer, type PlayerEvent, type PlayerState } from "./player"
+import { initialPlayer, reducePlayer, stopFor, type PlayerEvent, type PlayerState } from "./player"
+import { stepIndexAt } from "./timeline"
 
 const paused = (t: number): PlayerState => ({ mode: "paused", t })
 const playing = (t: number): PlayerState => ({ mode: "playing", t })
@@ -68,12 +69,12 @@ describe("reducePlayer", () => {
   })
 
   it("next from step 1 -> stepping at step 2 start with stopAt step 2 end", () => {
-    expect(reducePlayer(fixture, paused(2000), { type: "next" })).toEqual(stepping(3440, 5640))
+    expect(reducePlayer(fixture, paused(2000), { type: "next" })).toEqual(stepping(3440, 5639))
   })
 
   it("next exactly at a step start plays that step", () => {
-    expect(reducePlayer(fixture, paused(1600), { type: "next" })).toEqual(stepping(1600, 3440))
-    expect(reducePlayer(fixture, initialPlayer, { type: "next" })).toEqual(stepping(0, 1600))
+    expect(reducePlayer(fixture, paused(1600), { type: "next" })).toEqual(stepping(1600, 3439))
+    expect(reducePlayer(fixture, initialPlayer, { type: "next" })).toEqual(stepping(0, 1599))
   })
 
   it("next after each step finishes plays every step in order", () => {
@@ -123,21 +124,22 @@ describe("reducePlayer", () => {
     expect(twice).toEqual(once)
   })
 
-  it("goto plays exactly that step", () => {
+  it("goto plays exactly that step and stops while its caption still shows", () => {
     const start = reducePlayer(fixture, paused(0), { type: "goto", step: 2 })
     const middle = reducePlayer(fixture, start, { type: "tick", dt: 2000 })
     const end = reducePlayer(fixture, middle, { type: "tick", dt: 1000 })
 
-    expect(start).toEqual(stepping(3440, 5640))
-    expect(middle).toEqual(stepping(5440, 5640))
-    expect(end).toEqual(paused(5640))
+    expect(start).toEqual(stepping(3440, 5639))
+    expect(middle).toEqual(stepping(5440, 5639))
+    expect(end).toEqual(paused(5639))
+    expect(stepIndexAt(fixture, end.t)).toBe(2)
   })
 
   it("goto clamps the step index", () => {
-    expect(reducePlayer(fixture, paused(0), { type: "goto", step: -1 })).toEqual(stepping(0, 1600))
+    expect(reducePlayer(fixture, paused(0), { type: "goto", step: -1 })).toEqual(stepping(0, 1599))
     expect(reducePlayer(fixture, paused(0), { type: "goto", step: 99 })).toEqual(stepping(5640, 7240))
-    expect(reducePlayer(fixture, paused(0), { type: "goto", step: 1.7 })).toEqual(stepping(1600, 3440))
-    expect(reducePlayer(fixture, paused(0), { type: "goto", step: NaN })).toEqual(stepping(0, 1600))
+    expect(reducePlayer(fixture, paused(0), { type: "goto", step: 1.7 })).toEqual(stepping(1600, 3439))
+    expect(reducePlayer(fixture, paused(0), { type: "goto", step: NaN })).toEqual(stepping(0, 1599))
   })
 
   it("first/last", () => {
@@ -147,7 +149,7 @@ describe("reducePlayer", () => {
 
   it("every event keeps t inside the timeline", () => {
     const random = parkMiller()
-    const ends = fixture.steps.map((step) => step.end)
+    const ends = fixture.steps.map((_, index) => stopFor(fixture, index))
     const types: PlayerEvent["type"][] = [
       "toggle",
       "pause",

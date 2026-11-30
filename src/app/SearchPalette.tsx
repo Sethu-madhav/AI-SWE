@@ -21,6 +21,9 @@ function lessonIndex(): SearchIndex {
   return cached
 }
 
+/** Rank across every doc, then cap per group, so a flood of section hits cannot push lessons out. */
+const PER_GROUP_LIMIT = 6
+
 const GROUPS: readonly { readonly kind: DocKind; readonly heading: string }[] = [
   { kind: "lesson", heading: "Lessons" },
   { kind: "section", heading: "Sections" },
@@ -48,7 +51,11 @@ export function SearchPalette() {
     setOpen(nextOpen)
     if (!nextOpen) setQuery("")
   }
-  const hits = useMemo(() => (open ? search(lessonIndex(), query) : []), [open, query])
+  const hits = useMemo(() => {
+    if (!open) return []
+    const index = lessonIndex()
+    return search(index, query, index.docs.length)
+  }, [open, query])
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -75,17 +82,18 @@ export function SearchPalette() {
   return (
     <>
       <Button variant="outline" size="sm" data-testid="search-open" onClick={() => setOpen(true)}>
-        Search <Kbd>⌘K</Kbd>
+        Search <Kbd className="max-md:hidden">⌘K</Kbd>
       </Button>
       <CommandDialog
         open={open}
         onOpenChange={onOpenChange}
+        className="max-sm:mb-auto max-sm:pb-3"
         title="Search lessons"
         description="Find a lesson, section, build lab, or diagram step."
         commandProps={{ shouldFilter: false, className: "min-w-0" }}
       >
         <CommandInput data-testid="search-input" placeholder="Search lessons, sections, build labs, and steps" value={query} onValueChange={setQuery} />
-        <CommandList data-testid="search-results">
+        <CommandList data-testid="search-results" className="max-h-[min(60dvh,28rem)]">
           {query.trim() === "" ? (
             <p data-testid="search-hint" className="px-2 py-3 font-hand text-base text-pencil-text">
               Type to find a lesson, section, build lab, or diagram step.
@@ -93,7 +101,7 @@ export function SearchPalette() {
           ) : (
             <>
               {GROUPS.map(({ kind, heading }) => {
-                const groupHits = hits.filter((hit) => hit.doc.kind === kind)
+                const groupHits = hits.filter((hit) => hit.doc.kind === kind).slice(0, PER_GROUP_LIMIT)
                 if (groupHits.length === 0) return null
                 return (
                   <CommandGroup key={kind} heading={heading}>

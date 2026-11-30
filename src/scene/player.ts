@@ -20,7 +20,18 @@ export const RESTART_GRACE_MS = 600
 
 export const initialPlayer: PlayerState = { mode: "paused", t: 0 }
 
+/**
+ * How far before a step's end a single step play stops. A frame at exactly step.end
+ * already shows the next step, so stopping there would change the caption under the reader.
+ */
+export const SETTLE_MS = 1
+
 const paused = (t: number): PlayerState => ({ mode: "paused", t })
+
+/** Where a single step play stops: just inside the step, or the timeline end for the last step. */
+export function stopFor(timeline: Timeline, index: number): number {
+  return index >= timeline.steps.length - 1 ? timeline.duration : timeline.steps[index].end - SETTLE_MS
+}
 
 export function reducePlayer(timeline: Timeline, state: PlayerState, event: PlayerEvent): PlayerState {
   const duration = timeline.duration
@@ -56,9 +67,7 @@ export function reducePlayer(timeline: Timeline, state: PlayerState, event: Play
 
       if (target > last) return paused(duration)
 
-      const step = steps[target]
-
-      return { mode: "stepping", t: step.start, stopAt: step.end }
+      return { mode: "stepping", t: steps[target].start, stopAt: stopFor(timeline, target) }
     }
 
     case "prev": {
@@ -79,9 +88,7 @@ export function reducePlayer(timeline: Timeline, state: PlayerState, event: Play
     case "goto": {
       const raw = Number.isNaN(event.step) ? 0 : Math.trunc(event.step)
       const index = Math.min(Math.max(raw, 0), last)
-      const step = steps[index]
-
-      return { mode: "stepping", t: step.start, stopAt: step.end }
+      return { mode: "stepping", t: steps[index].start, stopAt: stopFor(timeline, index) }
     }
 
     case "first":

@@ -1,17 +1,33 @@
-import { Badge } from "@/components/ui/badge"
+import { CodeBlock } from "@/app/CodeBlock"
 import { Highlight } from "@/components/ui/highlight"
+import { Icon } from "@/components/ui/icon"
 import { Paper } from "@/components/ui/paper"
 import { H2, H3, InlineCode, List, P } from "@/components/ui/typography"
+import type { IconName } from "@/lib/ink/art/icons"
 import { LINK_CLASS } from "@/app/link-class"
 import { useSceneCue } from "@/scene"
 import type { Block, Inline, Prose } from "@/content"
 import type { KeyboardEvent, ReactNode } from "react"
 
-const CALLOUT_LABEL: Record<Extract<Block, { t: "callout" }>["kind"], string> = {
-  note: "Note",
-  tradeoff: "Trade-off",
-  pitfall: "Pitfall",
+type CalloutKind = Extract<Block, { t: "callout" }>["kind"]
+
+const CALLOUT: Record<CalloutKind, { label: string; icon: IconName; border: string; tint: string }> = {
+  note: { label: "Note", icon: "info", border: "border-sky", tint: "text-link" },
+  tradeoff: { label: "Trade-off", icon: "flag", border: "border-tangerine", tint: "text-orange-text" },
+  pitfall: { label: "Pitfall", icon: "triangle-alert", border: "border-red", tint: "text-red" },
 }
+
+/**
+ * Cue phrases jump the diagram to a step. The highlight sits flush with the glyphs
+ * (no mark padding, and the pen overshoot is clipped to a couple of pixels) so it never
+ * starts in the space before the phrase. A small play glyph, joined to the last word with
+ * a word joiner, signals that the phrase is clickable.
+ */
+const CUE_CLASS =
+  "group/cue cursor-pointer rounded-sm outline-none decoration-ink decoration-2 underline-offset-[0.3em] " +
+  "hover:underline hover:decoration-dotted focus-visible:ring-2 focus-visible:ring-ink focus-visible:ring-offset-1 " +
+  "data-active:underline data-active:decoration-solid"
+const CUE_MARK_CLASS = "mx-0 px-0 [&>svg]:[clip-path:inset(-20%_8px_-20%_8px)]"
 
 function Cue({ step, text }: { step: string; text: string }) {
   const { active, play } = useSceneCue(step)
@@ -28,9 +44,16 @@ function Cue({ step, text }: { step: string; text: string }) {
       data-active={active ? "" : undefined}
       onClick={play}
       onKeyDown={onKeyDown}
-      className="cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ink"
+      title="Show this step in the diagram"
+      className={CUE_CLASS}
     >
-      <Highlight seed={step}>{text}</Highlight>
+      <Highlight seed={step} weight={active ? "heavy" : "regular"} tone={active ? "orange" : "yellow"} className={CUE_MARK_CLASS}>{text}</Highlight>
+      {"\u2060"}
+      <Icon
+        name="circle-play"
+        size={13}
+        className="ms-0.5 inline-block align-[-0.12em] text-pencil-text transition-colors group-hover/cue:text-ink group-focus-visible/cue:text-ink group-data-active/cue:text-ink motion-reduce:transition-none"
+      />
     </span>
   )
 }
@@ -74,25 +97,17 @@ function renderBlock(block: Block, index: number) {
           stock="slip"
           tilt={false}
           data-callout={block.kind}
-          className="my-4 space-y-2 border-l-4 border-ink-you p-4"
+          className={`my-4 space-y-2 border-s-4 p-4 ${CALLOUT[block.kind].border}`}
         >
-          <Badge variant="outline" size="sm">{CALLOUT_LABEL[block.kind]}</Badge>
+          <p className={`flex items-center gap-1.5 font-hand text-sm font-bold ${CALLOUT[block.kind].tint}`}>
+            <Icon name={CALLOUT[block.kind].icon} size={16} />
+            <span>{CALLOUT[block.kind].label}</span>
+          </p>
           <P className="m-0">{block.c.map(renderInline)}</P>
         </Paper>
       )
     case "code":
-      return (
-        <div key={index} className="my-4 overflow-hidden rounded-sm border border-line bg-pad">
-          {block.lang !== "" ? (
-            <div className="border-b border-line bg-paper-shade px-3 py-1 font-mono text-xs text-pencil-text">
-              {block.lang}
-            </div>
-          ) : null}
-          <pre data-lang={block.lang} className="overflow-x-auto p-4 font-mono text-sm leading-relaxed">
-            <code>{block.v}</code>
-          </pre>
-        </div>
-      )
+      return <CodeBlock key={index} code={block.v} lang={block.lang} className="my-4" />
   }
 }
 
