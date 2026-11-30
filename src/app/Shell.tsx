@@ -70,7 +70,7 @@ export function Shell({ children }: { children: ReactNode }) {
 
   return (
     <SidebarProvider className="block">
-      <header className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-4 py-4 md:px-8 md:py-6">
+      <header className="mx-auto flex max-w-[88rem] items-center justify-between gap-2 px-4 py-4 md:px-8 md:py-6">
         <div className="flex min-w-0 items-center gap-2">
           <Sheet open={open} onOpenChange={setOpen}>
             <SheetTrigger asChild>
@@ -93,7 +93,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <ThemeToggle />
         </div>
       </header>
-      <div className="mx-auto flex max-w-6xl flex-col gap-6 overflow-x-clip px-4 pb-12 md:grid md:grid-cols-[14rem_1fr] md:px-8">
+      <div className="mx-auto flex max-w-[88rem] flex-col gap-6 overflow-x-clip px-4 pb-12 md:grid md:grid-cols-[14rem_1fr] md:px-8">
         <aside data-testid="sidebar" aria-label="Lessons" className="hidden md:sticky md:top-4 md:block md:self-start">
           <LessonNav className="h-auto max-h-[calc(100dvh-2rem)]" />
         </aside>
