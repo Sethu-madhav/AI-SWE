@@ -29,3 +29,14 @@
 [data-cue][data-active] {
   font-weight: 700;
 }
+
+.scene-scroll {
+  mask-image: linear-gradient(to right, transparent, black 1.25rem, black calc(100% - 1.25rem), transparent);
+}
+
+
+/* Labels and notes sit on a chip in the color of the sheet under the diagram, so an edge that
+   passes behind a label never runs through its text. Paper sheets expose their fill as --ll-stock. */
+.scene-chip {
+  background-color: var(--ll-stock, var(--color-paper));
+}

@@ -1,7 +1,7 @@
 import { expect, test } from "vitest"
 import { defineScene } from "./model"
 import { compile } from "./timeline"
-import { layoutScene, lintLayout, pointOn } from "./layout"
+import { cellFor, layoutScene, lintLayout, MIN_CELL, pointOn } from "./layout"
 
 test("edge through a third node is reported", () => {
   const straight = compile(
@@ -67,6 +67,18 @@ test("edge that passes near a node's center is reported", () => {
   expect(lintLayout(timeline)).toEqual(["edge a~b crosses m"])
 })
 
+const wide = compile(
+  defineScene({
+    user: { kind: "user", label: "Developer", at: [0, 1] },
+    rules: { kind: "rules", label: "AGENTS.md", at: [2, 0] },
+    context: { kind: "context", label: "Context window", at: [4, 1] },
+    agent: { kind: "agent", label: "Coding agent", at: [6, 1] },
+    fs: { kind: "fs", label: "App files", at: [6, 2] },
+  }).steps((s) => ({
+    go: s.step("Go.", s.send("user", "context"), s.send("rules", "context"), s.send("context", "agent"), s.send("agent", "fs")),
+  })),
+)
+
 const flow = compile(
   defineScene({
     you: { kind: "user", label: "You", at: [0, 1] },
@@ -79,12 +91,45 @@ const flow = compile(
   })),
 )
 
-test("cellPx is bucketed to 8 and clamped", () => {
-  expect([500, 100, 5000].map((width) => layoutScene(flow, width).cellPx)).toEqual([96, 64, 128])
+test("cellPx is bucketed to 4 and clamped", () => {
+  expect([500, 100, 5000].map((width) => layoutScene(flow, width).cellPx)).toEqual([84, MIN_CELL, 128])
 })
 
 test("same width bucket gives identical layout", () => {
-  expect(layoutScene(flow, 481)).toEqual(layoutScene(flow, 519))
+  expect(layoutScene(flow, 485)).toEqual(layoutScene(flow, 498))
+})
+
+test("a seven column scene fits phone widths without scrolling", () => {
+  for (const width of [296, 326, 358]) {
+    const layout = layoutScene(wide, width)
+    expect(layout.width).toBeLessThanOrEqual(width)
+    expect(cellFor(7, width)).toBe(layout.cellPx)
+    expect(layout.labelPx).toBeGreaterThanOrEqual(12)
+  }
+})
+
+test("nodes and labels stay inside the stage", () => {
+  for (const width of [296, 326, 728]) {
+    const layout = layoutScene(wide, width)
+    for (const rect of Object.values(layout.nodes)) {
+      const cx = rect.x + rect.w / 2
+      expect(rect.y).toBeGreaterThanOrEqual(layout.linePx)
+      expect(rect.y + rect.h + 4 + 2 * layout.linePx).toBeLessThanOrEqual(layout.height)
+      expect(cx - layout.cellPx).toBeGreaterThanOrEqual(-layout.labelW / 2)
+      expect(cx + layout.labelW / 2).toBeLessThanOrEqual(layout.width + layout.labelW / 4)
+    }
+  }
+})
+
+test("an edge leaving a node's bottom starts below its label", () => {
+  for (const width of [326, 728]) {
+    const layout = layoutScene(wide, width)
+    const agent = layout.nodes.agent
+    const edge = layout.edges["agent~fs"]
+    expect(edge.x1).toBe(edge.x2)
+    expect(Math.min(edge.y1, edge.y2)).toBeGreaterThanOrEqual(agent.y + agent.h + 4 + layout.linePx)
+    expect(Math.abs(edge.y2 - edge.y1)).toBeGreaterThanOrEqual(12)
+  }
 })
 
 test("node rects are integers", () => {
